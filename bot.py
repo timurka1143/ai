@@ -84,7 +84,7 @@ def draw_image(message, prompt):
         )
         english_prompt = trans.choices[0].message.content.strip()
 
-        api_url = "https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell"
+        api_url = "https://router.huggingface.co/models/black-forest-labs/FLUX.1-schnell"
         headers = {"Authorization": f"Bearer {HF_TOKEN}"}
         payload = {"inputs": english_prompt, "parameters": {"width": 1024, "height": 1024}}
 
