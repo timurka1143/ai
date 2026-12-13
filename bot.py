@@ -2,6 +2,8 @@ import telebot
 from openai import OpenAI
 import base64
 import os
+import requests
+import urllib.parse
 
 TOKEN = os.environ.get('TELEGRAM_TOKEN')
 GROQ_KEY = os.environ.get('GROQ_API_KEY')
@@ -27,10 +29,37 @@ def update_history(chat_id, role, text):
 @bot.message_handler(commands=['start'])
 def start(message):
     chat_history[message.chat.id] = []
-    bot.send_message(message.chat.id, "Привет! Я умный AI-бот. Я запоминаю контекст и умею решать примеры по фото. Скинь мне картинку с заданием!")
+    bot.send_message(message.chat.id, "Привет! Я умный AI-бот. Просто напиши 'Нарисуй кота' или задай любой вопрос.")
+
+@bot.message_handler(commands=['imagine'])
+def generate_image_command(message):
+    # Берем текст после команды /imagine
+    prompt = message.text.replace('/imagine', '').strip()
+    if not prompt:
+        bot.reply_to(message, "Напиши, что нарисовать. Например: /imagine кот в космосе")
+        return
+    draw_image(message, prompt)
 
 @bot.message_handler(content_types=['text'])
 def chat_with_ai(message):
+    text_lower = message.text.lower()
+    
+    # Проверяем, не просит ли пользователь нарисовать картинку
+    if any(word in text_lower for word in ["нарисуй", "сгенерируй", "сделай фото", "создай картинку"]):
+        # Отрезаем первое слово (например, "нарисуй") и оставляем только описание
+        # Это нужно, чтобы нейросеть не рисовала слово "нарисуй" на картинке
+        prompt = message.text
+        for word in ["нарисуй", "сгенерируй", "сделай фото", "создай картинку"]:
+            prompt = prompt.lower().replace(word, "").strip()
+        
+        if prompt:
+            draw_image(message, prompt)
+            return
+        else:
+            bot.reply_to(message, "А что именно нарисовать? Напиши: 'Нарисуй закат'")
+            return
+
+    # Если это обычный текст, идем в нейросеть (с памятью)
     bot.send_chat_action(message.chat.id, 'typing')
     update_history(message.chat.id, "user", message.text)
     
@@ -54,9 +83,8 @@ def handle_photo(message):
         downloaded_file = bot.download_file(file_info.file_path)
         base64_image = base64.b64encode(downloaded_file).decode('utf-8')
         
-        # Отправляем в нейросеть (используем Vision-модель)
         response = client.chat.completions.create(
-            model="qwen/qwen3.8-27b",
+            model="qwen/qwen3.8-27b", # Модель для распознавания фото
             messages=[
                 {
                     "role": "user",
@@ -72,31 +100,16 @@ def handle_photo(message):
     except Exception as e:
         bot.reply_to(message, f"Ошибка фото: {e}")
 
-print("Бот с памятью и решением фото запущен...")
-import requests # <--- Добавь это в самый верх файла, если еще нет
-
-@bot.message_handler(commands=['imagine'])
-def generate_image(message):
-    # Берем текст после команды /imagine
-    prompt = message.text.replace('/imagine', '').strip()
-    
-    if not prompt:
-        bot.reply_to(message, "Напиши, что нарисовать. Например: /imagine кот в космосе")
-        return
-
+# Функция для генерации картинок (вынесена отдельно, чтобы не дублировать код)
+def draw_image(message, prompt):
     bot.send_chat_action(message.chat.id, 'upload_photo')
-    
     try:
-        # Кодируем текст для ссылки (заменяем пробелы на %20 и т.д.)
-        import urllib.parse
         encoded_prompt = urllib.parse.quote(prompt)
-        
-        # Формируем ссылку на генерацию (бесплатно, без ключей)
+        # Ссылка на бесплатную генерацию (без ключей)
         image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1024&height=1024&nologo=true"
-        
-        # Отправляем картинку по ссылке
         bot.send_photo(message.chat.id, image_url, caption=f"🎨 {prompt}")
-        
     except Exception as e:
         bot.reply_to(message, f"Ошибка при генерации: {e}")
+
+print("Бот с генерацией картинок запущен...")
 bot.infinity_polling()
