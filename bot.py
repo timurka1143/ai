@@ -19,7 +19,7 @@ def chat_with_ai(message):
     bot.send_chat_action(message.chat.id, 'typing')
     try:
         response = client.chat.completions.create(
-            model="meta-llama/llama-4-scout-17b-16e-instruct",
+            model="openai/gpt-oss-120b",
             messages=[{"role": "user", "content": message.text}],
             max_tokens=1024
         )
