@@ -83,23 +83,24 @@ def handle_photo(message):
 def draw_image(message, prompt):
     bot.send_chat_action(message.chat.id, 'upload_photo')
     try:
-        # 1. Переводим на английский (Goblin любит английский)
+        import asyncio
+        from goblin import generate, detect_model
+
+        # 1. Переводим запрос на английский (Goblin лучше понимает английский)
         trans = client.chat.completions.create(
             model="openai/gpt-oss-120b",
-            messages=[{"role": "user", "content": f"Translate this to English for image generation. Output ONLY English text: {prompt}"}],
+            messages=[{"role": "user", "content": f"Translate to English for image generation. Output ONLY English text: {prompt}"}],
             max_tokens=50
         )
         english_prompt = trans.choices[0].message.content.strip()
+
+        # 2. Определяем модель и генерируем картинку
+        # detect_model сам подберет подходящую модель под запрос
+        model_name = detect_model(english_prompt)
+        image = asyncio.run(generate(prompt=english_prompt, model=model_name, width=1024, height=1024))
         
-        # 2. Генерируем через Goblin
-        from goblin import generate
-        image_bytes = asyncio.run(generate(english_prompt, width=1024, height=1024))
-        
-        # 3. Отправляем
-        bot.send_photo(message.chat.id, io.BytesIO(image_bytes), caption=f"🎨 {prompt}")
+        # 3. Отправляем картинку
+        bot.send_photo(message.chat.id, image, caption=f"🎨 {prompt}")
 
     except Exception as e:
         bot.reply_to(message, f"Ошибка рисования: {e}")
-
-print("Бот запущен и готов к работе...")
-bot.infinity_polling()
