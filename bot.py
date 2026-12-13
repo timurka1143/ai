@@ -95,7 +95,7 @@ def draw_image(message, prompt):
     bot.send_chat_action(message.chat.id, 'upload_photo')
     try:
         encoded_prompt = urllib.parse.quote(prompt)
-        image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1024&height=1024&nologo=true"
+        image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1024&height=1024&nologo=true&model=flux"
         
         response = requests.get(image_url, timeout=15)
         response.raise_for_status() 
