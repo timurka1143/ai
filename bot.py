@@ -73,38 +73,23 @@ def handle_photo(message):
         bot.reply_to(message, response.choices[0].message.content)
     except Exception as e:
         bot.reply_to(message, f"Ошибка фото: {e}")
-
 def draw_image(message, prompt):
     bot.send_chat_action(message.chat.id, 'upload_photo')
     try:
-        # Переводим на английский для лучшего качества
-        trans = client.chat.completions.create(
-            model="openai/gpt-oss-120b",
-            messages=[{"role": "user", "content": f"Translate this image description to English. If it's a vehicle, use 'car'. Output ONLY the English description: {prompt}"}],
-            max_tokens=50
-        )
-        english_prompt = trans.choices[0].message.content.strip()
-
-        # Новый бесплатный API Pollinations (без ошибок 402)
         import urllib.parse
-        encoded_prompt = urllib.parse.quote(english_prompt)
-        image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1024&height=1024&nologo=true"
+        encoded_prompt = urllib.parse.quote(prompt)
         
-        response = requests.get(image_url, timeout=30)
+        # Используем стабильную модель turbo
+        image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1024&height=1024&nologo=true&model=turbo"
         
-        # Если сервер занят, пробуем еще раз через 2 секунды
-        if response.status_code != 200:
-            time.sleep(2)
-            response = requests.get(image_url, timeout=30)
-
-        # Если картинка получена, отправляем
+        # Ждем до 45 секунд, пока сервер нарисует
+        response = requests.get(image_url, timeout=45)
+        
         if response.status_code == 200:
             bot.send_photo(message.chat.id, response.content, caption=f"🎨 {prompt}")
         else:
-            bot.reply_to(message, f"Сервер генерации перегружен. Попробуй еще раз через минуту.")
-
+            # Если сервер действительно занят, честно пишем об этом
+            bot.reply_to(message, "Сервер перегружен. Попробуй еще раз через 10 секунд.")
+            
     except Exception as e:
         bot.reply_to(message, f"Ошибка генерации: {e}")
-
-print("Бот с FLUX запущен...")
-bot.infinity_polling()
