@@ -5,12 +5,14 @@ import os
 import requests
 import urllib.parse
 
+# Токены берутся из настроек Railway
 TOKEN = os.environ.get('TELEGRAM_TOKEN')
 GROQ_KEY = os.environ.get('GROQ_API_KEY')
 
 bot = telebot.TeleBot(TOKEN)
 client = OpenAI(base_url="https://api.groq.com/openai/v1", api_key=GROQ_KEY)
 
+# --- ПАМЯТЬ ---
 chat_history = {}
 
 def get_history(chat_id):
@@ -27,36 +29,34 @@ def update_history(chat_id, role, text):
 @bot.message_handler(commands=['start'])
 def start(message):
     chat_history[message.chat.id] = []
-    bot.send_message(message.chat.id, "Привет! Я умный AI-бот. Могу отвечать на вопросы, решать примеры по фото и рисовать картинки (напиши 'Нарисуй...').")
+    bot.send_message(message.chat.id, "Привет! Я AI-бот. Могу общаться, решать примеры по фото и рисовать. Просто напиши 'Нарисуй...'")
 
 @bot.message_handler(content_types=['text'])
 def chat_with_ai(message):
     text_lower = message.text.lower()
     
-    # УМНАЯ ПРОВЕРКА: ищем слова, связанные с картинками
-    image_keywords = ["нарисуй", "сгенерируй", "картинк", "фото", "изображени", "аватарк", "аватар", "арт", "пикч"]
+    # Список слов, которые означают, что пользователь хочет картинку
+    image_triggers = ["нарисуй", "сгенерируй", "сделай", "создай", "покажи", "фото", "картинк", "изображени", "аватарк", "арт", "пикч"]
     
-    # Если в тексте есть запрос на картинку
-    if any(keyword in text_lower for keyword in image_keywords):
-        # Очищаем текст от слов-команд, чтобы нейросеть не рисовала их
-       # Умная очистка запроса
-    image_keywords = ["нарисуй", "сгенерируй", "сделай", "создай", "покажи"]
-    prompt = message.text
-    
-    # Убираем только первое слово-команду, если оно есть в начале
-    first_word = prompt.split()[0].lower()
-    if first_word in image_keywords:
-        prompt = prompt.replace(prompt.split()[0], "", 1).strip()
-    
-    # Если осталось меньше 3 символов — просим уточнить
-    if len(prompt) < 3:
-        bot.reply_to(message, "А что именно нарисовать? Напиши, например: 'Нарисуй кота'")
-        return
+    if any(trigger in text_lower for trigger in image_triggers):
+        # Если пользователь просит картинку, вырезаем из текста ВСЕ служебные слова
+        # чтобы нейросеть не рисовала слово "фото" или "сделай"
+        clean_words = ["нарисуй", "сгенерируй", "сделай", "создай", "покажи", "фото", "картинку", "изображение", "аватарку", "арт", "пикчу"]
+        prompt = message.text.lower()
         
-    draw_image(message, prompt)
-    return
+        for word in clean_words:
+            prompt = prompt.replace(word, "")
+        
+        prompt = prompt.strip() # Убираем лишние пробелы
+        
+        if len(prompt) < 3:
+            bot.reply_to(message, "А что именно нарисовать? Напиши, например: 'Нарисуй мотоцикл'")
+            return
+            
+        draw_image(message, prompt)
+        return
 
-    # Если это обычный текст, идем в нейросеть (с памятью)
+    # Если это обычный текст (общение)
     bot.send_chat_action(message.chat.id, 'typing')
     update_history(message.chat.id, "user", message.text)
     
@@ -103,13 +103,12 @@ def draw_image(message, prompt):
         encoded_prompt = urllib.parse.quote(prompt)
         image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1024&height=1024&nologo=true&model=flux"
         
-        response = requests.get(image_url, timeout=15)
-        response.raise_for_status() 
-        
+        response = requests.get(image_url, timeout=30)
+        response.raise_for_status()
         bot.send_photo(message.chat.id, response.content, caption=f"🎨 {prompt}")
         
     except Exception as e:
-        bot.reply_to(message, f"Ошибка при генерации: {e}")
+        bot.reply_to(message, f"Ошибка генерации: {e}")
 
 print("Бот запущен...")
 bot.infinity_polling()
