@@ -56,7 +56,7 @@ def handle_photo(message):
         
         # Отправляем в нейросеть (используем Vision-модель)
         response = client.chat.completions.create(
-            model="llama-3.2-90b-vision-preview",
+            model="qwen/qwen3.8-27b",
             messages=[
                 {
                     "role": "user",
