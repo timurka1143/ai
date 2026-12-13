@@ -76,20 +76,15 @@ def handle_photo(message):
 def draw_image(message, prompt):
     bot.send_chat_action(message.chat.id, 'upload_photo')
     try:
-        import urllib.parse
-        encoded_prompt = urllib.parse.quote(prompt)
+        import asyncio
+        from goblin import generate
+        import io
+
+        # Генерируем картинку (Goblin сам выберет модель)
+        image_bytes = asyncio.run(generate(prompt, width=1024, height=1024))
         
-        # Используем стабильную модель turbo
-        image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1024&height=1024&nologo=true&model=turbo"
-        
-        # Ждем до 45 секунд, пока сервер нарисует
-        response = requests.get(image_url, timeout=45)
-        
-        if response.status_code == 200:
-            bot.send_photo(message.chat.id, response.content, caption=f"🎨 {prompt}")
-        else:
-            # Если сервер действительно занят, честно пишем об этом
-            bot.reply_to(message, "Сервер перегружен. Попробуй еще раз через 10 секунд.")
-            
+        # Отправляем
+        bot.send_photo(message.chat.id, io.BytesIO(image_bytes), caption=f"🎨 {prompt}")
+
     except Exception as e:
         bot.reply_to(message, f"Ошибка генерации: {e}")
