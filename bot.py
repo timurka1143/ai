@@ -39,25 +39,22 @@ def chat_with_ai(message):
     # Если в тексте есть запрос на картинку
     if any(keyword in text_lower for keyword in image_keywords):
         # Очищаем текст от слов-команд, чтобы нейросеть не рисовала их
-        # Очищаем текст от команд
-        prompt = message.text.lower()
-        # Убираем только команды действия, чтобы они не попадали в картинку
-        for word in ["нарисуй", "сгенерируй", "сделай", "создай", "покажи"]:
-            prompt = prompt.replace(word, "").strip()
+       # Умная очистка запроса
+    image_keywords = ["нарисуй", "сгенерируй", "сделай", "создай", "покажи"]
+    prompt = message.text
+    
+    # Убираем только первое слово-команду, если оно есть в начале
+    first_word = prompt.split()[0].lower()
+    if first_word in image_keywords:
+        prompt = prompt.replace(prompt.split()[0], "", 1).strip()
+    
+    # Если осталось меньше 3 символов — просим уточнить
+    if len(prompt) < 3:
+        bot.reply_to(message, "А что именно нарисовать? Напиши, например: 'Нарисуй кота'")
+        return
         
-        # Если просят "другую", добавляем контекст
-        if "другую" in prompt:
-            prompt = prompt.replace("другую", "").strip()
-            # Если после этого ничего не осталось, просим уточнить
-            if len(prompt) < 3:
-                bot.reply_to(message, "А что именно нарисовать? Напиши, например: 'Нарисуй другого кота'")
-                return
-        if len(prompt) > 2: # Если осталось хоть что-то для рисования
-            draw_image(message, prompt)
-            return
-        else:
-            bot.reply_to(message, "А что именно нарисовать? Напиши, например: 'Нарисуй кота'")
-            return
+    draw_image(message, prompt)
+    return
 
     # Если это обычный текст, идем в нейросеть (с памятью)
     bot.send_chat_action(message.chat.id, 'typing')
