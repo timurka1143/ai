@@ -73,4 +73,30 @@ def handle_photo(message):
         bot.reply_to(message, f"Ошибка фото: {e}")
 
 print("Бот с памятью и решением фото запущен...")
+import requests # <--- Добавь это в самый верх файла, если еще нет
+
+@bot.message_handler(commands=['imagine'])
+def generate_image(message):
+    # Берем текст после команды /imagine
+    prompt = message.text.replace('/imagine', '').strip()
+    
+    if not prompt:
+        bot.reply_to(message, "Напиши, что нарисовать. Например: /imagine кот в космосе")
+        return
+
+    bot.send_chat_action(message.chat.id, 'upload_photo')
+    
+    try:
+        # Кодируем текст для ссылки (заменяем пробелы на %20 и т.д.)
+        import urllib.parse
+        encoded_prompt = urllib.parse.quote(prompt)
+        
+        # Формируем ссылку на генерацию (бесплатно, без ключей)
+        image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1024&height=1024&nologo=true"
+        
+        # Отправляем картинку по ссылке
+        bot.send_photo(message.chat.id, image_url, caption=f"🎨 {prompt}")
+        
+    except Exception as e:
+        bot.reply_to(message, f"Ошибка при генерации: {e}")
 bot.infinity_polling()
