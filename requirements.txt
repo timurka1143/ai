@@ -1,2 +1,2 @@
-pyTelergamBotAPI
+pyTelegramBotAPI
 openai
