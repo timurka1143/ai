@@ -39,10 +39,19 @@ def chat_with_ai(message):
     # Если в тексте есть запрос на картинку
     if any(keyword in text_lower for keyword in image_keywords):
         # Очищаем текст от слов-команд, чтобы нейросеть не рисовала их
-        prompt = message.text
-        for word in ["нарисуй", "сгенерируй", "сделай", "создай", "покажи", "фото", "картинку", "изображение", "аватарку", "аватар", "арт", "пикчу"]:
-            prompt = prompt.lower().replace(word, "").strip()
+        # Очищаем текст от команд
+        prompt = message.text.lower()
+        # Убираем только команды действия, чтобы они не попадали в картинку
+        for word in ["нарисуй", "сгенерируй", "сделай", "создай", "покажи"]:
+            prompt = prompt.replace(word, "").strip()
         
+        # Если просят "другую", добавляем контекст
+        if "другую" in prompt:
+            prompt = prompt.replace("другую", "").strip()
+            # Если после этого ничего не осталось, просим уточнить
+            if len(prompt) < 3:
+                bot.reply_to(message, "А что именно нарисовать? Напиши, например: 'Нарисуй другого кота'")
+                return
         if len(prompt) > 2: # Если осталось хоть что-то для рисования
             draw_image(message, prompt)
             return
