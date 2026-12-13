@@ -80,7 +80,7 @@ def draw_image(message, prompt):
         # Переводим на английский для лучшего качества
         trans = client.chat.completions.create(
             model="openai/gpt-oss-120b",
-            messages=[{"role": "user", "content": f"Translate to English for image generation. Output ONLY English text: {prompt}"}],
+            messages=[{"role": "user", "content": f"Translate this image description to English. If it's a vehicle, use 'car'. Output ONLY the English description: {prompt}"}],
             max_tokens=50
         )
         english_prompt = trans.choices[0].message.content.strip()
