@@ -33,11 +33,20 @@ def start(message):
 def chat_with_ai(message):
     text_lower = message.text.lower()
     
-    if any(word in text_lower for word in ["нарисуй", "сгенерируй", "сделай фото", "создай картинку"]):
+   # Проверяем, хочет ли пользователь картинку (ищем ключевые слова)
+    trigger_words = ["нарисуй", "сгенерируй", "сделай фото", "создай картинку", "покажи картинку", "нарисуй фото"]
+    if any(word in text_lower for word in trigger_words):
+        # Убираем команду из текста, чтобы нейросеть не рисовала слово "нарисуй"
         prompt = message.text
-        for word in ["нарисуй", "сгенерируй", "сделай фото", "создай картинку"]:
+        for word in trigger_words:
             prompt = prompt.lower().replace(word, "").strip()
         
+        if prompt:
+            draw_image(message, prompt)
+            return
+        else:
+            bot.reply_to(message, "А что именно нарисовать? Напиши: 'Нарисуй закат'")
+            return
         if prompt:
             draw_image(message, prompt)
             return
