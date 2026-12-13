@@ -77,6 +77,10 @@ def handle_photo(message):
 def draw_image(message, prompt):
     bot.send_chat_action(message.chat.id, 'upload_photo')
     try:
+        from huggingface_hub import InferenceClient
+        import io
+
+        # 1. Переводим запрос на английский для лучшего качества
         trans = client.chat.completions.create(
             model="openai/gpt-oss-120b",
             messages=[{"role": "user", "content": f"Translate to English for image generation. Output ONLY English text: {prompt}"}],
@@ -84,22 +88,17 @@ def draw_image(message, prompt):
         )
         english_prompt = trans.choices[0].message.content.strip()
 
-        api_url = "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell"
-        headers = {"Authorization": f"Bearer {HF_TOKEN}"}
-        payload = {"inputs": english_prompt, "parameters": {"width": 1024, "height": 1024}}
-
-        response = requests.post(api_url, headers=headers, json=payload, timeout=60)
+        # 2. Используем официальный клиент Hugging Face
+        hf_client = InferenceClient(provider="auto", api_key=HF_TOKEN)
         
-        if response.status_code == 503:
-            bot.reply_to(message, "Модель просыпается, подожди 20 секунд...")
-            time.sleep(20)
-            response = requests.post(api_url, headers=headers, json=payload, timeout=60)
-
-        response.raise_for_status()
+        # 3. Генерируем картинку (метод text_to_image)
+        image = hf_client.text_to_image(
+            english_prompt,
+            model="black-forest-labs/FLUX.1-schnell"
+        )
         
-        photo = io.BytesIO(response.content)
-        photo.name = 'image.png'
-        bot.send_photo(message.chat.id, photo, caption=f"🎨 {prompt}")
+        # 4. Отправляем картинку пользователю
+        bot.send_photo(message.chat.id, image, caption=f"🎨 {prompt}")
 
     except Exception as e:
         bot.reply_to(message, f"Ошибка генерации: {e}")
