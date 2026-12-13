@@ -108,7 +108,7 @@ def draw_image(message, prompt):
         image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1024&height=1024&nologo=true"
         
         # Бот сам скачивает картинку (ждет, пока она сгенерируется)
-        response = requests.get(image_url, timeout=60)
+        response = requests.get(image_url, timeout=10)
         response.raise_for_status() 
         
         # И отправляет её как файл, а не как ссылку
