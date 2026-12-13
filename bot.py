@@ -105,11 +105,14 @@ def draw_image(message, prompt):
     bot.send_chat_action(message.chat.id, 'upload_photo')
     try:
         encoded_prompt = urllib.parse.quote(prompt)
-        # Ссылка на бесплатную генерацию (без ключей)
         image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1024&height=1024&nologo=true"
-        bot.send_photo(message.chat.id, image_url, caption=f"🎨 {prompt}")
+        
+        # Бот сам скачивает картинку (ждет, пока она сгенерируется)
+        response = requests.get(image_url, timeout=60)
+        response.raise_for_status() 
+        
+        # И отправляет её как файл, а не как ссылку
+        bot.send_photo(message.chat.id, response.content, caption=f"🎨 {prompt}")
+        
     except Exception as e:
         bot.reply_to(message, f"Ошибка при генерации: {e}")
-
-print("Бот с генерацией картинок запущен...")
-bot.infinity_polling()
