@@ -38,7 +38,7 @@ def search_web(query: str) -> str:
     except Exception as e:
         return f"Ошибка поиска: {e}"
 
-# --- ОПИСАНИЕ ИНСТРУМЕНТОВ ДЛЯ НЕЙРОСЕТИ ---
+# --- ОПИСАНИЕ ИНСТРУМЕНТОВ ---
 tools = [
     {
         "type": "function",
@@ -68,7 +68,7 @@ def start(message):
 def chat_with_ai(message):
     text_lower = message.text.lower()
     
-    # 1. Проверка на картинки (оставляем как было)
+    # 1. Проверка на картинки
     image_triggers = ["нарисуй", "сгенерируй", "сделай", "создай", "покажи", "фото", "картинк", "изображени", "аватарк", "арт", "пикч"]
     if any(trigger in text_lower for trigger in image_triggers):
         clean_words = ["нарисуй", "сгенерируй", "сделай", "создай", "покажи", "фото", "картинку", "изображение", "аватарку", "арт", "пикчу"]
@@ -81,44 +81,37 @@ def chat_with_ai(message):
         draw_image(message, prompt)
         return
 
-    # 2. УМНЫЙ ЧАТ С ИСПОЛЬЗОВАНИЕМ ИНСТРУМЕНТОВ
+    # 2. УМНЫЙ ЧАТ
     bot.send_chat_action(message.chat.id, 'typing')
     update_history(message.chat.id, "user", message.text)
     
     try:
-        # Первый запрос к нейросети (с инструментами)
         response = client.chat.completions.create(
             model="openai/gpt-oss-120b",
             messages=get_history(message.chat.id),
             tools=tools,
-            tool_choice="auto",
+            tool_choice="required", # <--- ИСПРАВЛЕННАЯ СТРОЧКА
             max_tokens=1024
         )
         
         response_message = response.choices[0].message
         
-        # Если нейросеть решила вызвать инструмент (поиск)
         if response_message.tool_calls:
-            # Сохраняем ответ нейросети с запросом на инструмент
             update_history(message.chat.id, "assistant", response_message.content, response_message.tool_calls)
             
             for tool_call in response_message.tool_calls:
                 if tool_call.function.name == "search_web":
                     args = json.loads(tool_call.function.arguments)
                     query = args.get("query", "")
-                    
-                    # Выполняем поиск
                     search_result = search_web(query)
                     
-                    # Добавляем результат поиска в историю
                     get_history(message.chat.id).append({
                         "role": "tool",
                         "tool_call_id": tool_call.id,
                         "name": "search_web",
-                        "content": search_result
+                    "content": search_result
                     })
             
-            # Второй запрос к нейросети, чтобы она осмыслила результаты поиска
             second_response = client.chat.completions.create(
                 model="openai/gpt-oss-120b",
                 messages=get_history(message.chat.id),
@@ -129,7 +122,6 @@ def chat_with_ai(message):
             bot.reply_to(message, final_answer)
             
         else:
-            # Если инструменты не нужны, просто отвечаем
             answer = response_message.content
             update_history(message.chat.id, "assistant", answer)
             bot.reply_to(message, answer)
