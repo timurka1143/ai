@@ -81,20 +81,62 @@ def chat_with_ai(message):
         draw_image(message, prompt)
         return
 
-    # 2. УМНЫЙ ЧАТ
+    # 2. УМНЫЙ ЧАТ С ИСПОЛЬЗОВАНИЕМ ИНСТРУМЕНТОВ
     bot.send_chat_action(message.chat.id, 'typing')
     update_history(message.chat.id, "user", message.text)
     
     try:
+        # Первый запрос к нейросети (с инструментами)
         response = client.chat.completions.create(
             model="openai/gpt-oss-120b",
             messages=get_history(message.chat.id),
             tools=tools,
-            tool_choice="required", # <--- ИСПРАВЛЕННАЯ СТРОЧКА
+            tool_choice="auto",
             max_tokens=1024
         )
         
         response_message = response.choices[0].message
+        
+        # Если нейросеть решила вызвать инструмент (поиск)
+        if response_message.tool_calls:
+            # Сохраняем ответ нейросети с запросом на инструмент
+            update_history(message.chat.id, "assistant", response_message.content, response_message.tool_calls)
+            
+            for tool_call in response_message.tool_calls:
+                if tool_call.function.name == "search_web":
+                    args = json.loads(tool_call.function.arguments)
+                    query = args.get("query", "")
+                    
+                    # Выполняем поиск
+                    search_result = search_web(query)
+                    
+                    # Добавляем результат поиска в историю
+                    get_history(message.chat.id).append({
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "name": "search_web",
+                        "content": search_result
+                    })
+            
+            # Второй запрос к нейросети, чтобы она осмыслила результаты поиска
+            # ВАЖНО: убираем tools, чтобы модель не пыталась снова вызвать поиск
+            second_response = client.chat.completions.create(
+                model="openai/gpt-oss-120b",
+                messages=get_history(message.chat.id),
+                max_tokens=1024
+            )
+            final_answer = second_response.choices[0].message.content
+            update_history(message.chat.id, "assistant", final_answer)
+            bot.reply_to(message, final_answer)
+            
+        else:
+            # Если инструменты не нужны, просто отвечаем
+            answer = response_message.content
+            update_history(message.chat.id, "assistant", answer)
+            bot.reply_to(message, answer)
+            
+    except Exception as e:
+        bot.reply_to(message, f"Ошибка: {e}")
         
         if response_message.tool_calls:
             update_history(message.chat.id, "assistant", response_message.content, response_message.tool_calls)
