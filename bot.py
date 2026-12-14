@@ -86,37 +86,58 @@ def chat_with_ai(message):
     update_history(message.chat.id, "user", message.text)
     
     try:
-        # Первый запрос к нейросети (с инструментами)
+        # Первый запрос: даем свободу выбора (auto), но добавляем подсказку в системный промпт
+        messages = get_history(message.chat.id)
+        messages.insert(0, {
+            "role": "system", 
+            "content": "Ты — умный ассистент. Если пользователь спрашивает о погоде, курсах, новостях или других свежих данных, ОБЯЗАТЕЛЬНО используй инструмент search_web. Если вопрос простой (приветствие, стихи, факты из истории), отвечай сам, без инструментов."
+        })
+        
         response = client.chat.completions.create(
             model="openai/gpt-oss-120b",
-            messages=get_history(message.chat.id),
+            messages=messages,
             tools=tools,
-            tool_choice="auto",
+            tool_choice="auto",  # <--- Отдаем выбор модели
             max_tokens=1024
         )
         
         response_message = response.choices[0].message
         
-        # Если нейросеть решила вызвать инструмент (поиск)
+        # Если нейросеть решила вызвать поиск
         if response_message.tool_calls:
-            # Сохраняем ответ нейросети с запросом на инструмент
             update_history(message.chat.id, "assistant", response_message.content, response_message.tool_calls)
             
             for tool_call in response_message.tool_calls:
                 if tool_call.function.name == "search_web":
                     args = json.loads(tool_call.function.arguments)
                     query = args.get("query", "")
-                    
-                    # Выполняем поиск
                     search_result = search_web(query)
                     
-                    # Добавляем результат поиска в историю
                     get_history(message.chat.id).append({
                         "role": "tool",
                         "tool_call_id": tool_call.id,
                         "name": "search_web",
                         "content": search_result
                     })
+            
+            # Второй запрос: формулируем ответ на основе поиска (без инструментов!)
+            second_response = client.chat.completions.create(
+                model="openai/gpt-oss-120b",
+                messages=get_history(message.chat.id),
+                max_tokens=1024
+            )
+            final_answer = second_response.choices[0].message.content
+            update_history(message.chat.id, "assistant", final_answer)
+            bot.reply_to(message, final_answer)
+            
+        else:
+            # Если поиск не нужен, просто отвечаем
+            answer = response_message.content
+            update_history(message.chat.id, "assistant", answer)
+            bot.reply_to(message, answer)
+            
+    except Exception as e:
+        bot.reply_to(message, f"Ошибка: {e}")
             
             # Второй запрос к нейросети, чтобы она осмыслила результаты поиска
             # ВАЖНО: убираем tools, чтобы модель не пыталась снова вызвать поиск
